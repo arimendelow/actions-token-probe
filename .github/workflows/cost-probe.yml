@@ -1,0 +1,56 @@
+name: cost-probe
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      T: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - name: used, before anything
+        run: |
+          cat > "$RUNNER_TEMP/used.sh" <<'SH'
+          # The token's count, read 5 times; rate_limit sometimes answers as a new hour, so the largest is the count.
+          m=0; for i in 1 2 3 4 5; do u=$(curl -s -H "Authorization: Bearer $T" https://api.github.com/rate_limit | jq -r '.resources.core.used'); [ "$u" -gt "$m" ] 2>/dev/null && m=$u; done; echo "$m"
+          SH
+          echo "USED=$(bash "$RUNNER_TEMP/used.sh")" | tee -a "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - name: after a checkout with no ref
+        run: echo "checkout, no ref: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: main, path: b }
+      - name: after a checkout with ref main
+        run: echo "checkout, ref main: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { token: '', node-version: 22 }
+      - name: after setup-node
+        run: echo "setup-node: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: x, key: probe-x }
+      - run: mkdir -p x && echo hi > x/a
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { path: x, key: "probe-${{ github.run_id }}" }
+      - name: after cache restore and save
+        run: echo "cache: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: probe, path: x }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: probe, path: y }
+      - name: after upload and download (same run)
+        run: echo "artifacts: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+      - name: 40 conditional reads answered 304, then 40 plain reads
+        run: |
+          u="https://api.github.com/repos/$R/commits?per_page=1"
+          e=$(curl -s -D - -o /dev/null -H "Authorization: Bearer $T" "$u" | grep -i '^etag:' | cut -d' ' -f2- | tr -d '\r')
+          a=$(bash "$RUNNER_TEMP/used.sh")
+          codes=""; for i in $(seq 40); do codes="$codes $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" -H "If-None-Match: $e" "$u")"; done
+          b=$(bash "$RUNNER_TEMP/used.sh")
+          echo "40 conditional ($(echo $codes | tr ' ' '\n' | sort | uniq -c | tr '\n' ' ')): $(( b - a ))"
+          for i in $(seq 40); do curl -s -o /dev/null -H "Authorization: Bearer $T" "$u"; done
+          c=$(bash "$RUNNER_TEMP/used.sh")
+          echo "40 plain: $(( c - b ))"
+          echo "gh api rate_limit x5, then 5 gh api reads:"; for i in 1 2 3 4 5; do GH_TOKEN=$T gh api rate_limit --jq .resources.core.used; done
