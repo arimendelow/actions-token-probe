@@ -20,28 +20,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
       - name: after a checkout with no ref
-        run: echo "checkout, no ref: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+        run: |
+          echo "checkout, no ref: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false, ref: main, path: b }
       - name: after a checkout with ref main
-        run: echo "checkout, ref main: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+        run: |
+          echo "checkout, ref main: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { token: '', node-version: 22 }
       - name: after setup-node
-        run: echo "setup-node: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+        run: |
+          echo "setup-node: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with: { path: x, key: probe-x }
       - run: mkdir -p x && echo hi > x/a
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with: { path: x, key: "probe-${{ github.run_id }}" }
       - name: after cache restore and save
-        run: echo "cache: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+        run: |
+          echo "cache: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with: { name: probe, path: x }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with: { name: probe, path: y }
       - name: after upload and download (same run)
-        run: echo "artifacts: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
+        run: |
+          echo "artifacts: $(( $(bash "$RUNNER_TEMP/used.sh") - USED ))"; echo "USED=$(bash "$RUNNER_TEMP/used.sh")" >> "$GITHUB_ENV"
       - name: 40 conditional reads answered 304, then 40 plain reads
         run: |
           u="https://api.github.com/repos/$R/commits?per_page=1"
